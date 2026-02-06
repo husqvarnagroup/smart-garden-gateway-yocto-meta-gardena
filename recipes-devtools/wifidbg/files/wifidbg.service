@@ -1,0 +1,17 @@
+[Unit]
+Description=Wi-Fi debugging
+
+[Service]
+Type=simple
+Environment=WIFIDBG_MAJFLT=5
+Environment=WIFIDBG_TICKS=50
+Environment=WIFIDBG_DURATION=3
+Environment=WIFIDBG_STALL=3
+Environment=WIFIDBG_MAX_EVENTS=12
+ExecStart=/usr/bin/wifidbg
+RuntimeDirectory=wifidbg
+OOMScoreAdjust=-900
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
