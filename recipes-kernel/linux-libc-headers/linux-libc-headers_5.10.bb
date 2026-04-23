@@ -1,5 +1,7 @@
 require linux-libc-headers.inc
 
+PR = "r1"
+
 SRC_URI:append:libc-musl = "\
     file://0001-libc-compat.h-fix-some-issues-arising-from-in6.h.patch \
     file://0003-remove-inclusion-of-sysinfo.h-in-kernel.h.patch \

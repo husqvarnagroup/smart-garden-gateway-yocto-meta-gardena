@@ -4,7 +4,7 @@ HOMEPAGE = "https://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd"
 LICENSE = "GPL-3.0-or-later"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62"
 
-PR = "r5"
+PR = "r6"
 
 SRC_URI = "\
     git://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd;protocol=https;branch=main \
@@ -55,9 +55,7 @@ SRCREV_lwm2m-registry = "7572ada63973156e21ce3634e274161b7d7b8e31"
 SRCREV_bnw-ipso-registry = "d44b3dc672e2374dc9a22705f23abde840c576e7"
 SRCREV_lsdl-serializer = "7555186a76daa3775e7372fa55b6641a6f79b9b3"
 
-EXTRA_OECARGO_PATHS += "${WORKDIR}/nix"
-
-S = "${WORKDIR}/git"
+EXTRA_OECARGO_PATHS += "${UNPACKDIR}/nix"
 
 inherit cargo
 inherit cargo-update-recipe-crates
