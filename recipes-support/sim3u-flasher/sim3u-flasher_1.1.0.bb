@@ -10,8 +10,6 @@ PR = "r0"
 SRC_URI = "git://github.com/husqvarnagroup/sim3u-flasher.git;protocol=https;branch=main"
 SRCREV = "7251ffc643f7fab8af7f9b658af15efc99a7e7ac"
 
-S = "${WORKDIR}/git"
-
 # The sim3u-flasher Makefile sets its own CC, which overrides the CC Yocto passes in
 # Yocto's CC carries the --sysroot flag, so the cross compiler could not find the target headers.
 EXTRA_OEMAKE = "'CC=${CC}'"
