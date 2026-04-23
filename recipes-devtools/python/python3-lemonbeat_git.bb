@@ -8,12 +8,11 @@ SRC_URI += " \
     git://github.com/husqvarnagroup/smart-garden-lemonbeat-python.git;protocol=https;branch=main \
 "
 
-PR = "r0"
+PR = "r1"
 PV = "2026-12-15+git${SRCPV}"
 
 SRCREV = "bd862ce638af5fd003bfcf76c316cf639d466343"
 
-S = "${WORKDIR}/git"
 
 RDEPENDS:${PN} += " \
     lsdl-serializer-lib \
