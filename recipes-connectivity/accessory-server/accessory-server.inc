@@ -2,9 +2,9 @@ SUMMARY = "The Homekit Accessory Server"
 MAINTAINER = "Gardena GmbH"
 LICENSE = "CLOSED"
 
-PV = "1.2.0"
+PV = "1.3.0"
 PR = "r0"
-SRCREV = "a21229adb9306500440b79bf09aaf452d01e60ab"
+SRCREV = "f404ba0ec8e74a3b62e116a2266da8275ab4da22"
 SRC_URI = " \
     gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-homekit-accessory-server;protocol=ssh;branch=main \
     file://accessory-server.service \
