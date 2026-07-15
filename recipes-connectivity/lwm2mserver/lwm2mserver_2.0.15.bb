@@ -8,9 +8,9 @@ LIC_FILES_CHKSUM = " \
 
 inherit python_poetry_core python3-dir
 
-SRCREV = "9c9a478edc5d8c68a3c921eac197f19cc29e9dd4"
+SRCREV = "${AUTOREV}"
 SRC_URI += " \
-    gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-bnw-lwm2m-server;protocol=ssh;branch=main \
+    gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-bnw-lwm2m-server;protocol=ssh;branch=lw/avoid-cryptography-startup \
     file://lwm2mserver.service \
     file://keep.d/lwm2mserver \
 "
