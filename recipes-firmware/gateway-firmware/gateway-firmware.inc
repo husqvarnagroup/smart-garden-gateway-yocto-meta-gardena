@@ -19,12 +19,12 @@ SRC_URI = "\
     file://zephyr.elf \
     file://rm-flashing.service \
     file://rm-flashing.sh \
-    file://rm-flashtool.py \
+    file://rm-flashtool.sh \
     file://keep.d/rm-flashing \
     file://lb_radio_gateway.py \
 "
 
-INC_PR = "r12"
+INC_PR = "r13"
 
 PE = "1"
 
@@ -47,7 +47,7 @@ do_install () {
 
     install -d ${D}${bindir}
     install -m 0755 ${WORKDIR}/rm-flashing.sh ${D}${bindir}/rm-flashing
-    install -m 0755 ${WORKDIR}/rm-flashtool.py ${D}${bindir}/rm-flashtool
+    install -m 0755 ${WORKDIR}/rm-flashtool.sh ${D}${bindir}/rm-flashtool
     install -m 0755 ${WORKDIR}/lb_radio_gateway.py ${D}${bindir}/lb_radio_gateway
 
     install -d ${D}${systemd_unitdir}/system
