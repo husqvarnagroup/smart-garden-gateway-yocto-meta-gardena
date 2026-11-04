@@ -24,7 +24,7 @@ SRC_URI = "\
     file://lb_radio_gateway.py \
 "
 
-INC_PR = "r11"
+INC_PR = "r12"
 
 PE = "1"
 
