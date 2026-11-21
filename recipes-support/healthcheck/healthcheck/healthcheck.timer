@@ -1,11 +1,10 @@
 [Unit]
-Description=Run healthcheck after startup and again every 23 hours
+Description=Run healthcheck after startup and again every 10 minutes
 After=network-online.target
 
 [Timer]
-OnBootSec=1800s
-# Rotate execution around the clock
-OnUnitActiveSec=23h
+OnBootSec=10min
+OnUnitActiveSec=10min
 
 [Install]
 WantedBy=timers.target
