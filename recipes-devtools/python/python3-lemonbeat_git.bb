@@ -5,13 +5,13 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/GPL-2.0-or-later;md5=fed5435554
 inherit python3-dir
 
 SRC_URI += " \
-    git://ssh.dev.azure.com/v3/HQV-Gardena/SG-Embedded/sg-lemonbeat-python;protocol=ssh;branch=main \
+    git://github.com/husqvarnagroup/smart-garden-lemonbeat-python.git;protocol=https;branch=main \
 "
 
-PR = "r1"
-PV = "2023-05-17+git${SRCPV}"
+PR = "r0"
+PV = "2026-12-15+git${SRCPV}"
 
-SRCREV = "c2ae99ac1fd8bb6e0c1c6777f4ed7e5efe390e80"
+SRCREV = "bd862ce638af5fd003bfcf76c316cf639d466343"
 
 S = "${WORKDIR}/git"
 
