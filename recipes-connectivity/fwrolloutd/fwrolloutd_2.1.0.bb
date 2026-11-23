@@ -3,19 +3,20 @@ inherit pkgconfig
 inherit systemd
 
 SUMMARY = "fwrolloutd"
-HOMEPAGE = "git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-firmware-rollout"
-LICENSE = "Proprietary"
+HOMEPAGE = "https://github.com/husqvarnagroup/smart-garden-gateway-fwrolloutd"
+LICENSE = "GPL-3.0-or-later"
 
 # Named, as plain `SRCREV` would clash with the `rev=` values of the unnamed entries below.
-SRCREV_fwrolloutd = "179a57c85d0c40328fb27336f127cf3f0cb4f5d6"
+SRCREV_fwrolloutd = "2479734d1ab59a4a507fd81099c7394f2a59cec5"
+SRC_URI = "git://github.com/husqvarnagroup/smart-garden-gateway-fwrolloutd;protocol=https;branch=main;name=fwrolloutd"
+
 SRCREV_gardenalog = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_lwm2m = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_lwm2m-types = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_lwm2m-objgen = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_sg-ipc = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_tokioutil = "15298a2b49cc1f905d064ea931255026984407c5"
-SRC_URI = " \
-    gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-firmware-rollout;protocol=ssh;branch=main;name=fwrolloutd \
+SRC_URI += " \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=gardenalog;subpath=gardenalog;destsuffix=gardenalog \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lwm2m;subpath=lwm2m;destsuffix=lwm2m \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lwm2m-types;subpath=lwm2m-types;destsuffix=lwm2m-types \
@@ -31,14 +32,14 @@ SRC_URI += " \
 "
 
 S = "${WORKDIR}/git"
-CARGO_SRC_DIR = "fwrolloutd"
+CARGO_SRC_DIR = ""
 
 LIC_FILES_CHKSUM = " \
-    file://LICENSE;md5=0557f9d92cf58f2ccdd50f62f8ac0b28 \
+    file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62 \
     file://../THIRDPARTY.toml;md5=2bb77560e3698ee50662acc7ba4bab20 \
 "
 
-PR = "r1"
+PR = "r2"
 
 SRCREV_FORMAT = "fwrolloutd"
 
@@ -67,7 +68,7 @@ do_install:append() {
     install -m 0644 ${WORKDIR}/fwrolloutd.service ${D}${systemd_unitdir}/system/
 
     install -d ${D}${sysconfdir}
-    install -m 0644 ${S}/fwrolloutd/config.yml ${D}${sysconfdir}/fwrolloutd.yml
+    install -m 0644 ${S}/config.yml ${D}${sysconfdir}/fwrolloutd.yml
 
     # Ensure required IPSO directories exist
     install -d ${D}${localstatedir}/lib/ipso_definitions/base
