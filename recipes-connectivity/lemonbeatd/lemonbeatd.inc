@@ -1,7 +1,7 @@
 DEPENDS += "openssl dbus"
 RDEPENDS:${PN} += "lemonbeatd-foss-dependencies"
 
-SRC_URI += " \
+SRC_URI += "\
     file://keep.d/lemonbeatd \
     file://lemonbeatd.service \
 "
@@ -15,7 +15,7 @@ CARGO_LOCK_PATH = "${S}/Cargo.lock"
 export CARGO_PROFILE_RELEASE_OPT_LEVEL="z"
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1"
 
-FILES:${PN} += " \
+FILES:${PN} += "\
     ${base_libdir}/upgrade/keep.d \
     ${systemd_unitdir}/system/ \
 "
