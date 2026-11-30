@@ -1,22 +1,19 @@
-inherit cargo cargo-update-recipe-crates
-inherit pkgconfig
-inherit systemd
-
 SUMMARY = "fwrolloutd"
+DESCRIPTION = "Firmware rollout service running on a GARDENA smart Gateway"
 HOMEPAGE = "https://github.com/husqvarnagroup/smart-garden-gateway-fwrolloutd"
 LICENSE = "GPL-3.0-or-later"
+LIC_FILES_CHKSUM = "\
+    file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62 \
+    file://../THIRDPARTY.toml;md5=2bb77560e3698ee50662acc7ba4bab20 \
+"
+
+PR = "r3"
+
+DEPENDS += "openssl"
 
 # Named, as plain `SRCREV` would clash with the `rev=` values of the unnamed entries below.
-SRCREV_fwrolloutd = "2479734d1ab59a4a507fd81099c7394f2a59cec5"
-SRC_URI = "git://github.com/husqvarnagroup/smart-garden-gateway-fwrolloutd;protocol=https;branch=main;name=fwrolloutd"
-
-SRCREV_gardenalog = "15298a2b49cc1f905d064ea931255026984407c5"
-SRCREV_lwm2m = "15298a2b49cc1f905d064ea931255026984407c5"
-SRCREV_lwm2m-types = "15298a2b49cc1f905d064ea931255026984407c5"
-SRCREV_lwm2m-objgen = "15298a2b49cc1f905d064ea931255026984407c5"
-SRCREV_sg-ipc = "15298a2b49cc1f905d064ea931255026984407c5"
-SRCREV_tokioutil = "15298a2b49cc1f905d064ea931255026984407c5"
-SRC_URI += " \
+SRC_URI = "
+git://github.com/husqvarnagroup/smart-garden-gateway-fwrolloutd;protocol=https;branch=main;name=fwrolloutd \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=gardenalog;subpath=gardenalog;destsuffix=gardenalog \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lwm2m;subpath=lwm2m;destsuffix=lwm2m \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lwm2m-types;subpath=lwm2m-types;destsuffix=lwm2m-types \
@@ -26,42 +23,34 @@ SRC_URI += " \
 "
 
 # Third-party repos which are not crates. We use `rev=` instead of `name=` (unnamed entries), as otherwise `cargo_common.bbclass` will add Cargo patch entries causing the build to fail.
-SRC_URI += " \
+SRC_URI += "\
     git://github.com/husqvarnagroup/smart-garden-ipso-registry.git;protocol=https;nobranch=1;rev=d44b3dc672e2374dc9a22705f23abde840c576e7;destsuffix=third_party/bnw-ipso-registry \
     git://github.com/OpenMobileAlliance/lwm2m-registry.git;protocol=https;nobranch=1;rev=7572ada63973156e21ce3634e274161b7d7b8e31;destsuffix=third_party/lwm2m-registry \
 "
 
-S = "${WORKDIR}/git"
-CARGO_SRC_DIR = ""
-
-LIC_FILES_CHKSUM = " \
-    file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62 \
-    file://../THIRDPARTY.toml;md5=2bb77560e3698ee50662acc7ba4bab20 \
-"
-
-PR = "r2"
-
-SRCREV_FORMAT = "fwrolloutd"
-
-
-DEPENDS += "openssl"
-RDEPENDS:${PN} += " \
-     ipso-registry \
-     openssl \
-     openssl-bin openssl-conf \
-"
-
-SRC_URI += " \
+SRC_URI += "\
     file://fwrolloutd.service \
     file://THIRDPARTY.toml \
 "
 
+SRCREV_FORMAT = "fwrolloutd"
+
+SRCREV_fwrolloutd = "2479734d1ab59a4a507fd81099c7394f2a59cec5"
+SRCREV_gardenalog = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_lwm2m = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_lwm2m-types = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_lwm2m-objgen = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_sg-ipc = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_tokioutil = "15298a2b49cc1f905d064ea931255026984407c5"
+
+S = "${WORKDIR}/git"
+
+inherit cargo cargo-update-recipe-crates pkgconfig systemd
+
 export CARGO_PROFILE_RELEASE_OPT_LEVEL="z"
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1"
 
-FILES:${PN} += " \
-    ${systemd_unitdir}/system/ \
-"
+RUSTFLAGS += "-latomic"
 
 do_install:append() {
     install -d ${D}${systemd_unitdir}/system
@@ -75,8 +64,16 @@ do_install:append() {
     install -d ${D}${localstatedir}/lib/ipso_definitions/fwrolloutd
 }
 
+FILES:${PN} += "\
+    ${systemd_unitdir}/system/ \
+"
+
 SYSTEMD_SERVICE:${PN} = "fwrolloutd.service"
 
-RUSTFLAGS += "-latomic"
+RDEPENDS:${PN} += "\
+    ipso-registry \
+    openssl \
+    openssl-bin openssl-conf \
+"
 
 require fwrolloutd-crates.inc
