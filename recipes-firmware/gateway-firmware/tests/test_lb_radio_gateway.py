@@ -2,7 +2,8 @@
 """Testing lb_radio_gateway shell client with mock commands.
 
 The script (SUT) is run as separate process so that the implementation
-can be replaced and the tests can be rerun.
+can be replaced and the tests can be rerun. It runs in busybox sh, the
+shell of the gateway. Older dash versions do not support pipefail.
 """
 
 import os
@@ -53,7 +54,7 @@ class LbRadioGatewayTestCase(unittest.TestCase):
             FAKE_RECORD_STDIN="1",
         )
         return subprocess.run(
-            [self.script, *args], env=env, check=False,
+            ["busybox", "sh", self.script, *args], env=env, check=False,
             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
         )
 
@@ -143,13 +144,13 @@ class UnixTransportTest(LbRadioGatewayTestCase):
     def test_default_transport_is_lemonbeatd_socket(self):
         self.set_reply(b"3.6.2")
         result = self.run_tool("get_app_version")
-        self.assertIn(f"socat -T 5 - UNIX-CONNECT:{UNIX_SOCKET}", self.calls())
+        self.assertIn(f"socat -t 5 -T 5 - UNIX-CONNECT:{UNIX_SOCKET}", self.calls())
         self.assertEqual((result.stdout, result.returncode), ("3.6.2\n", 0))
 
     def test_app_version_sends_request_over_unix_socket(self):
         self.set_reply(b"3.6.2")
         result = self.run_app_version()
-        self.assertIn(f"socat -T 5 - UNIX-CONNECT:{UNIX_SOCKET}", self.calls())
+        self.assertIn(f"socat -t 5 -T 5 - UNIX-CONNECT:{UNIX_SOCKET}", self.calls())
         self.assertIn("stdin 01 0d 00", self.calls())
         self.assertEqual((result.stdout, result.returncode), ("3.6.2\n", 0))
 
@@ -200,6 +201,7 @@ GETTER_CASES = [
     ("get_stack_usage", b"main 1234", "main 1234", "01 11 00"),
     ("get_uptime", bytes([0, 0, 0, 0, 0, 1, 0, 0]), "1099511627776", "01 10 00"),
     ("get_tx_mac_counter", bytes([0, 0, 0, 0, 0, 1, 0, 0]), "1099511627776", "01 0e 00"),
+    ("get_tx_mac_counter", bytes([0xFF] * 8), "18446744073709551615", "01 0e 00"),
 ]
 
 
@@ -242,28 +244,6 @@ class NoArgumentCommandTest(LbRadioGatewayTestCase):
         self.assertIn("stdin 01 e5 00", self.calls())
 
 
-class NoArgumentCommandTest(LbRadioGatewayTestCase):
-    def test_commands_send_request_and_exit_zero(self):
-        cases = [
-            ("log_stack_usage", "01 e3 00"),
-            ("reset_device_nonces", "01 e4 00"),
-            ("restart_transceiver", "01 e7 00"),
-            ("si4467_stop_tx", "01 e1 00"),
-        ]
-        for command, request in cases:
-            with self.subTest(command=command):
-                self.clear_calls()
-                self.set_reply()
-                result = self.run_tool("-u", UNIX_SOCKET, command)
-                self.assertEqual((result.stdout, result.returncode), ("", 0))
-                self.assertIn(f"stdin {request}", self.calls())
-
-    def test_reboot_sends_request_and_reads_no_reply(self):
-        result = self.run_tool("-u", UNIX_SOCKET, "reboot")
-        self.assertEqual(result.returncode, 0)
-        self.assertIn("stdin 01 e5 00", self.calls())
-
-
 SETTER_CASES = [
     # command and arguments, request stdin hex
     (["set_antenna_diversity", "1"], "01 0a 01 01"),
@@ -273,6 +253,11 @@ SETTER_CASES = [
     (["set_si4467_sdn_pin", "1"], "01 e8 01 01"),
     (["set_tx_mac_counter", "1"], "01 05 08 01 00 00 00 00 00 00 00"),
     (["set_tx_mac_counter", "9223372036854775807"], "01 05 08 ff ff ff ff ff ff ff 7f"),
+    (["set_tx_mac_counter", "010"], "01 05 08 0a 00 00 00 00 00 00 00"),
+    (["set_tx_mac_counter", "0009223372036854775807"], "01 05 08 ff ff ff ff ff ff ff 7f"),
+    (["si4467_start_cw", "08"], "01 e0 01 08"),
+    (["set_antenna_diversity", "0001"], "01 0a 01 01"),
+    (["set_antenna_diversity", "0"], "01 0a 01 00"),
     (["set_mac_address", "8c:05:51:00:06:e2"], "01 02 06 8c 05 51 00 06 e2"),
     (["reset_device_nonce", "8c:05:51:00:06:e2"], "01 04 06 8c 05 51 00 06 e2"),
     (["set_network_key", "00112233445566778899aabbccddeeff"],
@@ -283,6 +268,7 @@ SETTER_CASES = [
 INVALID_SETTER_ARGUMENTS = [
     ["set_antenna_diversity", "abc"],
     ["set_antenna_diversity", "256"],
+    ["set_antenna_diversity", "0256"],
     ["set_tx_mac_counter", "-1"],
     ["set_tx_mac_counter", "9223372036854775808"],
     ["set_mac_address", "8c:05:51:00:06"],
@@ -346,6 +332,12 @@ class GpioAndWakeupTest(LbRadioGatewayTestCase):
                 self.assertIn(f"stdin 01 03 0c e8 03 00 00 8c 05 51 00 06 e2 03 {ack}",
                               self.calls())
 
+    def test_wakeup_reads_leading_zeros_as_decimal(self):
+        self.set_reply()
+        result = self.run_tool("-u", UNIX_SOCKET, "wakeup", "8c:05:51:00:06:e2", "01000", "09")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("stdin 01 03 0b e8 03 00 00 8c 05 51 00 06 e2 09", self.calls())
+
     def test_wakeup_rejects_out_of_range_duration(self):
         result = self.run_tool(
             "-u", UNIX_SOCKET, "wakeup", "8c:05:51:00:06:e2", "4294967296", "3")
@@ -406,7 +398,6 @@ class GetStatsTest(LbRadioGatewayTestCase):
     def test_value_length_other_than_four_exits_one(self):
         result = self.run_stats(bytes([0x32, 0x03, 0x05, 0x00, 0x00]), "H")
         self.assertEqual(result.returncode, 1)
-
 
 
 if __name__ == "__main__":

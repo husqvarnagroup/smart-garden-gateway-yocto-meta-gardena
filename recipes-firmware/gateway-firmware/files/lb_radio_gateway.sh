@@ -4,12 +4,12 @@
 # Re-implementation of the Python client lb_radio_gateway.py in POSIX sh.
 # Not implemented:
 # - -i (interactive IPython shell): needs Python and has no shell equivalent.
-# - TCP transport, -t, -I and -v: lemonbeatd holds the radio module session, so direct TCP fails.
+# - TCP transport, -I and -v: lemonbeatd holds the radio module session, so direct TCP fails.
 # - Long options (argparse style): getopts supports short options only.
 # - Python tracebacks: every error prints one line and exits 1.
-# - set_tx_mac_counter values above 2^63-1: dash arithmetic is limited to 63 bits.
+# - set_tx_mac_counter values above 2^63-1: shell arithmetic is limited to signed 64-bit integers.
 
-set -eu
+set -eu -o pipefail
 
 UNIX_SOCKET="/run/lemonbeatd/radiomodule_api"
 
@@ -123,19 +123,19 @@ result_name() {
     esac
 }
 
-hex_to_escapes() {
-    rest_hex=$1
-    while [ -n "$rest_hex" ]; do
-        byte_hex=$(printf '%s' "$rest_hex" | cut -c1-2)
-        printf '\\%o' "$((0x$byte_hex))"
-        rest_hex=$(printf '%s' "$rest_hex" | cut -c3-)
-    done
+# Moves the first byte of the hex string in REST to BYTE.
+# Parameter expansion instead of cut avoids a fork per byte.
+next_byte() {
+    BYTE=${REST%"${REST#??}"}
+    REST=${REST#??}
 }
 
-hex_prefix() {
-    if [ "$2" -gt 0 ]; then
-        printf '%s' "$1" | cut -c "1-$2"
-    fi
+hex_to_escapes() {
+    REST=$1
+    while [ -n "$REST" ]; do
+        next_byte
+        printf '\\%o' "$((0x$BYTE))"
+    done
 }
 
 hex_to_text() {
@@ -148,33 +148,31 @@ build_request() {
 }
 
 write_frame() {
+    # socat waits only 0.5 s for the reply once its input ends. lemonbeatd
+    # takes about as long to reply, so -t raises the limit to 5 s.
     # shellcheck disable=SC2059
-    printf "$(hex_to_escapes "$1")" | socat -T 5 - "UNIX-CONNECT:$UNIX_SOCKET"
-}
-
-send_request() {
-    request=$(build_request "$1" "$2")
-    write_frame "$request" | hexdump -v -e '1/1 "%02x"'
+    printf "$(hex_to_escapes "$1")" | socat -t 5 -T 5 - "UNIX-CONNECT:$UNIX_SOCKET"
 }
 
 api_send() {
-    request=$(build_request "$1" "$2")
-    write_frame "$request" > /dev/null || die "connection failed"
+    write_frame "$(build_request "$1" "$2")"
 }
 
 api_call() {
-    reply=$(send_request "$1" "$2")
+    reply=$(api_send "$1" "$2" | hexdump -v -e '1/1 "%02x"') || die "connection failed"
     [ -n "$reply" ] || die "connection failed"
     [ "${#reply}" -ge 6 ] || die "short reply"
-    version=$(printf '%s' "$reply" | cut -c1-2)
-    result=$(printf '%s' "$reply" | cut -c3-4)
-    length_hex=$(printf '%s' "$reply" | cut -c5-6)
-    data_rest=$(printf '%s' "$reply" | cut -c7-)
-    length=$((0x$length_hex))
+    REST=$reply
+    next_byte
+    version=$BYTE
+    next_byte
+    result=$BYTE
+    next_byte
+    length=$((0x$BYTE))
     [ "$version" = 01 ] || die "unsupported API version: $version"
     [ "$result" = 00 ] || die "API returned error: 0x$result ($(result_name "$result"))"
-    [ "${#data_rest}" -ge $((length * 2)) ] || die "short reply"
-    REPLY_DATA=$(hex_prefix "$data_rest" $((length * 2)))
+    [ "${#REST}" -ge $((length * 2)) ] || die "short reply"
+    REPLY_DATA=$(printf '%.*s' $((length * 2)) "$REST")
 }
 
 hex_to_mac() {
@@ -183,21 +181,25 @@ hex_to_mac() {
 
 hex_first_byte_decimal() {
     [ -n "$1" ] || die "empty reply"
-    first_byte=$(printf '%s' "$1" | cut -c1-2)
-    printf "%s" "$((0x$first_byte))"
+    printf "%s" "$((0x${1%"${1#??}"}))"
+}
+
+# Sets LE_VALUE to the little-endian number in the hex string. Values above
+# 2^63-1 wrap around to negative numbers.
+parse_le() {
+    le_rest=$1
+    LE_VALUE=0
+    while [ -n "$le_rest" ]; do
+        le_byte=${le_rest#"${le_rest%??}"}
+        le_rest=${le_rest%??}
+        LE_VALUE=$((LE_VALUE * 256 + 0x$le_byte))
+    done
 }
 
 hex_to_decimal_le() {
-    value=0
-    multiplier=1
-    rest_hex=$1
-    while [ -n "$rest_hex" ]; do
-        byte_hex=$(printf '%s' "$rest_hex" | cut -c1-2)
-        value=$((value + 0x$byte_hex * multiplier))
-        multiplier=$((multiplier * 256))
-        rest_hex=$(printf '%s' "$rest_hex" | cut -c3-)
-    done
-    printf "%s" "$value"
+    parse_le "$1"
+    # %u prints wrapped values above 2^63-1 correctly.
+    printf "%u" "$LE_VALUE"
 }
 
 run_getter() {
@@ -216,23 +218,31 @@ run_getter() {
     echo
 }
 
+# Sets DECIMAL to the number without leading zeros. Shell arithmetic would
+# read them as octal.
 check_decimal() {
     case "$1" in
         '' | *[!0-9]*) die "invalid number: $1" ;;
     esac
-    [ "${#1}" -le 19 ] || die "number too large: $1"
+    DECIMAL=$1
+    while case "$DECIMAL" in 0?*) true ;; *) false ;; esac; do
+        DECIMAL=${DECIMAL#0}
+    done
+    [ "${#DECIMAL}" -le 19 ] || die "number too large: $1"
 }
 
 check_uint8() {
     check_decimal "$1"
-    [ "${#1}" -le 3 ] && [ "$1" -le 255 ] || die "value out of range (0 to 255): $1"
+    if [ "${#DECIMAL}" -gt 3 ] || [ "$DECIMAL" -gt 255 ]; then
+        die "value out of range (0 to 255): $1"
+    fi
 }
 
 check_uint64() {
     check_decimal "$1"
-    [ "${#1}" -eq 19 ] || return 0
-    high=${1%?}
-    low=${1#"$high"}
+    [ "${#DECIMAL}" -eq 19 ] || return 0
+    high=${DECIMAL%?}
+    low=${DECIMAL#"$high"}
     if [ "$high" -gt 922337203685477580 ] \
         || { [ "$high" -eq 922337203685477580 ] && [ "$low" -gt 7 ]; }; then
         die "number too large: $1"
@@ -264,12 +274,12 @@ le_hex() {
 
 send_uint8_command() {
     check_uint8 "$2"
-    api_call "$1" "$(le_hex "$2" 1)"
+    api_call "$1" "$(le_hex "$DECIMAL" 1)"
 }
 
 send_tx_mac_counter() {
     check_uint64 "$1"
-    api_call 05 "$(le_hex "$1" 8)"
+    api_call 05 "$(le_hex "$DECIMAL" 8)"
 }
 
 send_mac_command() {
@@ -291,8 +301,9 @@ send_log_text() {
 
 check_uint32() {
     check_decimal "$1"
-    [ "${#1}" -le 10 ] && [ "$1" -le 4294967295 ] \
-        || die "value out of range (0 to 4294967295): $1"
+    if [ "${#DECIMAL}" -gt 10 ] || [ "$DECIMAL" -gt 4294967295 ]; then
+        die "value out of range (0 to 4294967295): $1"
+    fi
 }
 
 ack_byte() {
@@ -305,7 +316,7 @@ ack_byte() {
 run_gpio_getter() {
     [ $# -ge 2 ] || die "missing argument"
     check_uint8 "$2"
-    api_call e2 "$(le_hex "$2" 1)"
+    api_call e2 "$(le_hex "$DECIMAL" 1)"
     [ "${#REPLY_DATA}" -eq 2 ] || die "invalid reply length"
     printf '%s\n' "$((0x$REPLY_DATA))"
 }
@@ -315,8 +326,10 @@ run_wakeup() {
     wakeup_mac=$(mac_to_hex "$2")
     check_hex_digits "$wakeup_mac" 6
     check_uint32 "$3"
+    wakeup_duration=$DECIMAL
     check_uint8 "$4"
-    wakeup_data="$(le_hex "$3" 4)${wakeup_mac}$(le_hex "$4" 1)"
+    wakeup_channel=$DECIMAL
+    wakeup_data="$(le_hex "$wakeup_duration" 4)${wakeup_mac}$(le_hex "$wakeup_channel" 1)"
     if [ $# -ge 5 ]; then
         wakeup_data="${wakeup_data}$(ack_byte "$5")"
     fi
@@ -339,72 +352,67 @@ run_setter() {
     esac
 }
 
-print_stats_table() {
-    cat <<'EOF'
-0|TAG_RSSI_ACK_AVERAGE|MAC ACK RSSI (average) [dBm]|1
-1|TAG_RSSI_ACK_LATEST|MAC ACK RSSI (latest) [dBm]|1
-2|TAG_RSSI_MEASURED_AVERAGE|Measured RSSI (average) [dBm]|1
-3|TAG_RSSI_MEASURED_LATEST|Measured RSSI (latest) [dBm]|1
-50|TAG_RX_COUNT|RX total|0
-51|TAG_RX_SUCCESS_COUNT|RX success|0
-52|TAG_RX_FAIL_COUNT|RX fail|0
-53|TAG_RX_FAIL_UNKNOWN_CONTENT_TYPE_COUNT|RX unknown content type|0
-54|TAG_RX_FAIL_OVERWRITE_NOT_SET_COUNT|RX overwrite not set|0
-55|TAG_RX_FAIL_PHY_DECODING_FAILS_COUNT|RX PHY decoding|0
-56|TAG_RX_FAIL_AES_DECRYPTION_FAILS_COUNT|RX AES decryption|0
-57|TAG_RX_FAIL_MAC_DECODING_FAILS_COUNT|RX MAC decoding|0
-58|TAG_RX_FAIL_WRONG_ADDRESSEE_COUNT|RX other device|0
-59|TAG_RX_FAIL_INVALID_NONCE_COUNT|RX invalid nonce|0
-60|TAG_RX_FAIL_IPV6_PARSING_ERROR_COUNT|RX IPv6 parsing|0
-61|TAG_RX_FAIL_NOENT_COUNT|RX no entity|0
-62|TAG_RX_FAIL_UNKNOWN_COUNT|RX unknown|0
-100|TAG_TX_COUNT|TX total|0
-101|TAG_TX_UNCONFIRMED_SUCCESS_COUNT|TX success (unconfirmed)|0
-102|TAG_TX_UNCONFIRMED_FAIL_COUNT|TX fail (unconfirmed)|0
-150|TAG_TX_ACKED_SUCCESS_COUNT|TX success (ACKed)|0
-151|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_0|TX ACKed without retries|0
-152|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_1|TX ACKed after 1 retries|0
-153|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_2|TX ACKed after 2 retries|0
-154|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_3|TX ACKed after 3 retries|0
-155|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_4|TX ACKed after 4 retries|0
-156|TAG_TX_ACKED_SUCCESS_RETRY_COUNT_5|TX ACKed after 5 retries|0
-170|TAG_TX_ACKED_FAIL_COUNT|TX fail (missing ACK)|0
-EOF
-}
-
+# Sets STATS_ENTRY to the name, the text and the RSSI flag of a statistics tag.
 stats_entry() {
-    entry=$(print_stats_table | awk -F'|' -v tag="$1" '$1 == tag { print $2 "|" $3 "|" $4 }')
-    if [ -z "$entry" ]; then
-        entry="unknown statistics tag|unknown statistics tag|0"
-    fi
-    printf '%s\n' "$entry"
+    case "$1" in
+        0) STATS_ENTRY="TAG_RSSI_ACK_AVERAGE|MAC ACK RSSI (average) [dBm]|1" ;;
+        1) STATS_ENTRY="TAG_RSSI_ACK_LATEST|MAC ACK RSSI (latest) [dBm]|1" ;;
+        2) STATS_ENTRY="TAG_RSSI_MEASURED_AVERAGE|Measured RSSI (average) [dBm]|1" ;;
+        3) STATS_ENTRY="TAG_RSSI_MEASURED_LATEST|Measured RSSI (latest) [dBm]|1" ;;
+        50) STATS_ENTRY="TAG_RX_COUNT|RX total|0" ;;
+        51) STATS_ENTRY="TAG_RX_SUCCESS_COUNT|RX success|0" ;;
+        52) STATS_ENTRY="TAG_RX_FAIL_COUNT|RX fail|0" ;;
+        53) STATS_ENTRY="TAG_RX_FAIL_UNKNOWN_CONTENT_TYPE_COUNT|RX unknown content type|0" ;;
+        54) STATS_ENTRY="TAG_RX_FAIL_OVERWRITE_NOT_SET_COUNT|RX overwrite not set|0" ;;
+        55) STATS_ENTRY="TAG_RX_FAIL_PHY_DECODING_FAILS_COUNT|RX PHY decoding|0" ;;
+        56) STATS_ENTRY="TAG_RX_FAIL_AES_DECRYPTION_FAILS_COUNT|RX AES decryption|0" ;;
+        57) STATS_ENTRY="TAG_RX_FAIL_MAC_DECODING_FAILS_COUNT|RX MAC decoding|0" ;;
+        58) STATS_ENTRY="TAG_RX_FAIL_WRONG_ADDRESSEE_COUNT|RX other device|0" ;;
+        59) STATS_ENTRY="TAG_RX_FAIL_INVALID_NONCE_COUNT|RX invalid nonce|0" ;;
+        60) STATS_ENTRY="TAG_RX_FAIL_IPV6_PARSING_ERROR_COUNT|RX IPv6 parsing|0" ;;
+        61) STATS_ENTRY="TAG_RX_FAIL_NOENT_COUNT|RX no entity|0" ;;
+        62) STATS_ENTRY="TAG_RX_FAIL_UNKNOWN_COUNT|RX unknown|0" ;;
+        100) STATS_ENTRY="TAG_TX_COUNT|TX total|0" ;;
+        101) STATS_ENTRY="TAG_TX_UNCONFIRMED_SUCCESS_COUNT|TX success (unconfirmed)|0" ;;
+        102) STATS_ENTRY="TAG_TX_UNCONFIRMED_FAIL_COUNT|TX fail (unconfirmed)|0" ;;
+        150) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_COUNT|TX success (ACKed)|0" ;;
+        151) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_0|TX ACKed without retries|0" ;;
+        152) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_1|TX ACKed after 1 retries|0" ;;
+        153) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_2|TX ACKed after 2 retries|0" ;;
+        154) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_3|TX ACKed after 3 retries|0" ;;
+        155) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_4|TX ACKed after 4 retries|0" ;;
+        156) STATS_ENTRY="TAG_TX_ACKED_SUCCESS_RETRY_COUNT_5|TX ACKed after 5 retries|0" ;;
+        170) STATS_ENTRY="TAG_TX_ACKED_FAIL_COUNT|TX fail (missing ACK)|0" ;;
+        *) STATS_ENTRY="unknown statistics tag|unknown statistics tag|0" ;;
+    esac
 }
 
 stats_row() {
-    entry=$(stats_entry "$1")
-    value=$(hex_to_decimal_le "$2")
-    IFS='|' read -r name text is_rssi <<EOF
-$entry
-EOF
-    if [ "$is_rssi" = 1 ] && [ "$value" -ge 2147483648 ]; then
-        value=$((value - 4294967296))
+    stats_entry "$1"
+    parse_le "$2"
+    value=$LE_VALUE
+    if [ "${STATS_ENTRY##*|}" = 1 ]; then
+        if [ "$value" -ge 2147483648 ]; then
+            value=$((value - 4294967296))
+        fi
+        if [ "$value" -eq 255 ]; then
+            value="unset"
+        fi
     fi
-    if [ "$is_rssi" = 1 ] && [ "$value" -eq 255 ]; then
-        value="unset"
-    fi
-    printf '%s|%s|%s\n' "$name" "$text" "$value"
+    printf '%s|%s\n' "${STATS_ENTRY%|*}" "$value"
 }
 
 stats_rows() {
-    rest_hex=$1
-    while [ -n "$rest_hex" ]; do
-        tag_hex=$(printf '%s' "$rest_hex" | cut -c1-2)
-        length_hex=$(printf '%s' "$rest_hex" | cut -c3-4)
-        [ "$length_hex" = 04 ] || die "invalid statistics value length"
-        raw_hex=$(printf '%s' "$rest_hex" | cut -c5-12)
-        [ "${#raw_hex}" -eq 8 ] || die "short reply"
-        rest_hex=$(printf '%s' "$rest_hex" | cut -c13-)
-        stats_row "$((0x$tag_hex))" "$raw_hex"
+    REST=$1
+    while [ -n "$REST" ]; do
+        next_byte
+        tag=$((0x$BYTE))
+        next_byte
+        [ "$BYTE" = 04 ] || die "invalid statistics value length"
+        [ "${#REST}" -ge 8 ] || die "short reply"
+        raw_hex=${REST%"${REST#????????}"}
+        REST=${REST#????????}
+        stats_row "$tag" "$raw_hex"
     done
 }
 
@@ -454,7 +462,7 @@ run_no_argument_command() {
         reset_device_nonces) api_call e4 "" ;;
         restart_transceiver) api_call e7 "" ;;
         si4467_stop_tx) api_call e1 "" ;;
-        reboot) api_send e5 "" ;;
+        reboot) api_send e5 "" > /dev/null || die "connection failed" ;;
     esac
 }
 
