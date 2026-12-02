@@ -52,8 +52,10 @@ def get_wlans():
     # tool after an update of the iw package, we should be fine.
     # Ideally we should add an automated test for the whole FCT in any
     # case.
+    # iw prints some strings of the WPS element, e.g. the device name,
+    # without escaping them.
     wlans = {}
-    data = subprocess.check_output(["iw", "dev", WLAN_INTERFACE, "scan"]).decode("ascii")
+    data = subprocess.check_output(["iw", "dev", WLAN_INTERFACE, "scan"]).decode("utf-8", errors="replace")
     bssid = None
     for row in data.split("\n"):
         if row.startswith("BSS "):
@@ -134,12 +136,13 @@ def get_button_event():
 
 def get_wlan_ssids():
     """Get all SSIDs from scan."""
-    return "SSIDs:\n" + "\n".join([wlan['SSID'] for wlan in get_wlans().values()])
+    # iw omits empty elements, so hidden networks have no SSID.
+    return "SSIDs:\n" + "\n".join([wlan['SSID'] for wlan in get_wlans().values() if 'SSID' in wlan])
 
 
 def get_wlan_rssi(ssid):
     """"Get RSSI for given SSID."""
-    wlan = [wlan for wlan in get_wlans().values() if wlan['SSID'] == ssid]
+    wlan = [wlan for wlan in get_wlans().values() if wlan.get('SSID') == ssid]
     if wlan:
         return wlan[0]['signal'].split(" ")[0]
     return None
