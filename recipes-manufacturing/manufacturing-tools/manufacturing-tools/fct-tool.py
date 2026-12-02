@@ -29,7 +29,8 @@ from cpms_client import CPMSClientBootstrapped
 WLAN_INTERFACE = "wlan0"
 GPIO_DIR = "/sys/class/gpio"
 BUTTON_EVENT_DEVICE = "/dev/input/event0"
-RM_SWD_RESET_PIN = 37
+# GPIO 37 of the MT7688. With Linux 6.18, the GPIO chip has the base 512.
+RM_SWD_RESET_PIN = 549
 FIRMWARE_PATH = "/usr/share/gardena/firmware/current/"
 FIRMWARE_BOOTLOADER_FILE = "bootloader.bin"
 FIRMWARE_BOOTLOADER_ADDRESS = 0x0
