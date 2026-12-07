@@ -12,7 +12,7 @@ latest_rm_firmware_version_file=/etc/rm-firmware-version.latest
 FIRMWARE_PATH="/usr/share/gardena/firmware/current/"
 FIRMWARE_STACK_FILE="gateway.bin"
 FIRMWARE_FILE="${FIRMWARE_PATH}${FIRMWARE_STACK_FILE}"
-FIRMWARE_STACK_ADDRESS="0x0"
+COMPATIBLE_FILE=/sys/firmware/devicetree/base/compatible
 DEFAULT_RMADDR="8c05510006e2"
 
 fw_getenv() {
@@ -44,11 +44,32 @@ check_env() {
     fi
 }
 
+flasher_options() {
+    if [ ! -r "${COMPATIBLE_FILE}" ]; then
+        echo "device tree compatible not found: ${COMPATIBLE_FILE}" >&2
+        exit 1
+    fi
+
+    case "$(tr -d '\0' <"${COMPATIBLE_FILE}")" in
+        *mt7628a*)
+            echo "--soc mt7688 --swclk 36 --swdio 29"
+            ;;
+        *at91sam9*)
+            echo "--soc at91sam9x5 --swclk PC12 --swdio PC11"
+            ;;
+        *)
+            echo "unknown hardware: $(tr '\0' ' ' <"${COMPATIBLE_FILE}")" >&2
+            exit 1
+            ;;
+    esac
+}
+
 flash_firmware() {
+    flasher_args="$1"
     stderr_file=$(mktemp)
     trap 'rm -f "${stderr_file}"' EXIT
-    if stdout=$(openocd -f board/gardena_radio.cfg \
-        -c "program ${FIRMWARE_FILE} verify exit ${FIRMWARE_STACK_ADDRESS}" 2>"${stderr_file}"); then
+    # shellcheck disable=SC2086
+    if stdout=$(sim3u-flasher -k ${flasher_args} "${FIRMWARE_FILE}" 2>"${stderr_file}"); then
         return 0
     fi
     [ "${ppp_stopped}" = "1" ] && systemctl start ppp
@@ -60,6 +81,7 @@ flash_firmware() {
 flash_rm() {
     ppp_stopped=0
     check_env
+    flasher_args=$(flasher_options)
 
     case "$(ps)" in
         *pppd*)
@@ -69,7 +91,7 @@ flash_rm() {
     esac
 
     reset-rm
-    flash_firmware
+    flash_firmware "${flasher_args}"
     reset-rm
 
     if [ "${ppp_stopped}" = "1" ]; then
