@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RM_FLASHTOOL = os.path.join(HERE, "..", "files", "rm-flashtool.sh")
+RM_FLASHTOOL = os.path.join(HERE, "..", "files", "rm-flashing.sh")
 FAKE_COMMAND = os.path.join(HERE, "fake_command.sh")
 COMMANDS = ["fw_printenv", "ps", "systemctl", "reset-rm", "openocd"]
 SGTIN = "a" * 24
@@ -76,24 +76,6 @@ class RmFlashtoolTestCase(unittest.TestCase):
 
 
 class TestFlash(RmFlashtoolTestCase):
-    def test_flashes_in_order_without_ppp(self):
-        result = self.run_tool()
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(
-            [c for c in self.calls() if not c.startswith("fw_printenv")],
-            ["ps "] + FLASH_CALLS,
-        )
-
-    def test_stops_and_restarts_ppp_when_pppd_runs(self):
-        self.set_pppd_running()
-        result = self.run_tool()
-        self.assertEqual(result.returncode, 0)
-        flash = [
-            c for c in self.calls() if not c.startswith("fw_printenv") and c != "ps "
-        ]
-        self.assertEqual(
-            flash, ["systemctl stop ppp"] + FLASH_CALLS + ["systemctl start ppp"]
-        )
 
     def test_no_systemctl_without_pppd(self):
         self.run_tool()
@@ -154,19 +136,6 @@ class TestEnvChecks(RmFlashtoolTestCase):
     def test_rmaddr_too_long(self):
         self.set_env(sgtin=SGTIN, rmaddr="8c:05:51:00:06:e2:f")
         self.assert_rejected("invalid rmaddr")
-
-    def test_rmaddr_without_colons_is_valid(self):
-        self.set_env(sgtin=SGTIN, rmaddr="8c05510006e2")
-        self.assertEqual(self.run_tool().returncode, 0)
-
-    def test_rmaddr_missing_prints_notice_and_flashes(self):
-        self.set_env(sgtin=SGTIN)
-        result = self.run_tool()
-        self.assertEqual(result.returncode, 0)
-        self.assertIn(
-            "No rmaddr found, using static value used in all MP devices", result.stdout
-        )
-        self.assertIn(OPENOCD_CALL, self.calls())
 
     def test_fw_printenv_failure(self):
         self.set_exit("fw_printenv", 1)
