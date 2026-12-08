@@ -4,12 +4,10 @@ HOMEPAGE = "https://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd"
 LICENSE = "GPL-3.0-or-later"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62"
 
-PR = "r4"
+PR = "r5"
 
-# Named, as plain `SRCREV` would clash with the `rev=` values of the unnamed entries below.
-SRCREV_lemonbeatd = "a4fa97a9b04ec5d517d093a9f28128f0ae0e9320"
 SRC_URI = "\
-    git://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd;protocol=https;branch=main;name=lemonbeatd \
+    git://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd;protocol=https;branch=main \
     git://github.com/husqvarnagroup/nix.git;protocol=https;nobranch=1;name=nix;destsuffix=nix \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=gardenalog;subpath=gardenalog;destsuffix=gardenalog \
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lsdl;subpath=lsdl;destsuffix=lsdl \
@@ -26,16 +24,18 @@ SRC_URI = "\
     git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=xsd2rust;subpath=xsd2rust;destsuffix=xsd2rust \
 "
 
-# Third-party repos which are not crates. We use `rev=` instead of `name=` (unnamed entries), as otherwise `cargo_common.bbclass` will add Cargo patch entries causing the build to fail.
+# Third-party repos which are not crates. They use `subdir=` instead of `destsuffix=`, as otherwise `cargo_common.bbclass` adds Cargo patch entries for them, causing the build to fail.
+# Note that `archiver.bbclass` used for release builds requires `name=`.
 SRC_URI += "\
-    git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;rev=15298a2b49cc1f905d064ea931255026984407c5;subpath=third_party/lsdl-specification-w3c;destsuffix=third_party/lsdl-specification-w3c \
-    git://github.com/OpenMobileAlliance/lwm2m-registry.git;protocol=https;nobranch=1;rev=7572ada63973156e21ce3634e274161b7d7b8e31;destsuffix=third_party/lwm2m-registry \
-    git://github.com/husqvarnagroup/smart-garden-ipso-registry.git;protocol=https;nobranch=1;rev=d44b3dc672e2374dc9a22705f23abde840c576e7;destsuffix=third_party/bnw-ipso-registry \
-    git://github.com/husqvarnagroup/smart-garden-lemonbeat-serializer.git;protocol=https;nobranch=1;rev=7555186a76daa3775e7372fa55b6641a6f79b9b3;destsuffix=third_party/lsdl-serializer \
+    git://github.com/husqvarnagroup/smart-garden-gateway-crates.git;protocol=https;nobranch=1;name=lsdl-specification-w3c;subpath=third_party/lsdl-specification-w3c;subdir=third_party/lsdl-specification-w3c \
+    git://github.com/OpenMobileAlliance/lwm2m-registry.git;protocol=https;nobranch=1;name=lwm2m-registry;subdir=third_party/lwm2m-registry \
+    git://github.com/husqvarnagroup/smart-garden-ipso-registry.git;protocol=https;nobranch=1;name=bnw-ipso-registry;subdir=third_party/bnw-ipso-registry \
+    git://github.com/husqvarnagroup/smart-garden-lemonbeat-serializer.git;protocol=https;nobranch=1;name=lsdl-serializer;subdir=third_party/lsdl-serializer \
 "
 
 SRCREV_FORMAT = "lemonbeatd"
 
+SRCREV = "a4fa97a9b04ec5d517d093a9f28128f0ae0e9320"
 SRCREV_nix = "0ba2f892186e0d97b192e4d7a5e9ca54bf58cc94"
 SRCREV_gardenalog = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_lsdl = "15298a2b49cc1f905d064ea931255026984407c5"
@@ -50,6 +50,11 @@ SRCREV_tokio-task-rpc = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_tokio-task-rpc-util = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_tokioutil = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_xsd2rust = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_lsdl-specification-w3c = "15298a2b49cc1f905d064ea931255026984407c5"
+SRCREV_lwm2m-registry = "7572ada63973156e21ce3634e274161b7d7b8e31"
+SRCREV_bnw-ipso-registry = "d44b3dc672e2374dc9a22705f23abde840c576e7"
+SRCREV_lsdl-serializer = "7555186a76daa3775e7372fa55b6641a6f79b9b3"
+
 EXTRA_OECARGO_PATHS += "${WORKDIR}/nix"
 
 S = "${WORKDIR}/git"
