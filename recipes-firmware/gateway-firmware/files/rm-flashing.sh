@@ -66,15 +66,9 @@ flasher_options() {
 
 flash_firmware() {
     flasher_args="$1"
-    stderr_file=$(mktemp)
-    trap 'rm -f "${stderr_file}"' EXIT
     # shellcheck disable=SC2086
-    if stdout=$(sim3u-flasher -k ${flasher_args} "${FIRMWARE_FILE}" 2>"${stderr_file}"); then
-        return 0
-    fi
+    sim3u-flasher -k ${flasher_args} "${FIRMWARE_FILE}" && return 0
     [ "${ppp_stopped}" = "1" ] && systemctl start ppp
-    echo "Stdout: ${stdout}"
-    echo "Stderr: $(cat "${stderr_file}")"
     exit 1
 }
 
