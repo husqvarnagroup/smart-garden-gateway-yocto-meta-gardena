@@ -4,7 +4,7 @@ HOMEPAGE = "https://github.com/husqvarnagroup/smart-garden-gateway-lemonbeatd"
 LICENSE = "GPL-3.0-or-later"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=75d892af193fd5a298f724c4377d8f62"
 
-PR = "r3"
+PR = "r4"
 
 # Named, as plain `SRCREV` would clash with the `rev=` values of the unnamed entries below.
 SRCREV_lemonbeatd = "a4fa97a9b04ec5d517d093a9f28128f0ae0e9320"

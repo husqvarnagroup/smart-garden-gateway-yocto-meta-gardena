@@ -1,5 +1,10 @@
 DEPENDS += "openssl dbus"
-RDEPENDS:${PN} += "lemonbeatd-foss-dependencies"
+RDEPENDS:${PN} += "\
+    list-lemonbeat-devices \
+    openssl \
+    openssl-bin \
+    openssl-conf \
+"
 
 SRC_URI += "\
     file://keep.d/lemonbeatd \
