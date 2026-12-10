@@ -34,7 +34,7 @@ SRC_URI = "file://bootstrap.py \
 
 PR = "r0"
 
-PV = "2026-11-23"
+PV = "2026-12-10"
 PE = "1"
 
 FILES:${PN} += " \
