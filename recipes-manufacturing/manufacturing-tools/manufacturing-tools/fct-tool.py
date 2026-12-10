@@ -134,12 +134,12 @@ def get_button_event():
 
 def get_wlan_ssids():
     """Get all SSIDs from scan."""
-    return "SSIDs:\n" + "\n".join([wlan['SSID'] for wlan in get_wlans().values()])
+    return "SSIDs:\n" + "\n".join([wlan['SSID'] for wlan in get_wlans().values() if 'SSID' in wlan])
 
 
 def get_wlan_rssi(ssid):
     """"Get RSSI for given SSID."""
-    wlan = [wlan for wlan in get_wlans().values() if wlan['SSID'] == ssid]
+    wlan = [wlan for wlan in get_wlans().values() if 'SSID' in wlan and wlan['SSID'] == ssid]
     if wlan:
         return wlan[0]['signal'].split(" ")[0]
     return None
