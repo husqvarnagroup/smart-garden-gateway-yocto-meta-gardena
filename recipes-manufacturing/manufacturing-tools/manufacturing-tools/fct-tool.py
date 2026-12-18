@@ -54,7 +54,7 @@ def get_wlans():
     # Ideally we should add an automated test for the whole FCT in any
     # case.
     wlans = {}
-    data = subprocess.check_output(["iw", "dev", WLAN_INTERFACE, "scan"]).decode("ascii")
+    data = subprocess.check_output(["iw", "dev", WLAN_INTERFACE, "scan"]).decode("utf-8", errors="replace")
     bssid = None
     for row in data.split("\n"):
         if row.startswith("BSS "):
