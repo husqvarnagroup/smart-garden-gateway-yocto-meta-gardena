@@ -3,7 +3,7 @@ MAINTAINER = "Gardena GmbH"
 LICENSE = "CLOSED"
 
 PV = "1.3.0"
-PR = "r0"
+PR = "r1"
 SRCREV = "f404ba0ec8e74a3b62e116a2266da8275ab4da22"
 SRC_URI = " \
     gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-homekit-accessory-server;protocol=ssh;branch=main \
@@ -11,7 +11,6 @@ SRC_URI = " \
     file://keep.d/accessory-server \
 "
 
-S = "${WORKDIR}/git"
 
 inherit cmake systemd pkgconfig
 
@@ -31,18 +30,18 @@ EXTRA_OECMAKE += " \
 
 do_install() {
     install -d ${D}${bindir}
-    install -m 0755 ${WORKDIR}/build/main/gardena-accessory-server ${D}${bindir}/
-    install -m 0755 ${WORKDIR}/build/tools/provision/gardena-provision ${D}${bindir}/
+    install -m 0755 ${B}/main/gardena-accessory-server ${D}${bindir}/
+    install -m 0755 ${B}/tools/provision/gardena-provision ${D}${bindir}/
 
     install -d ${D}${includedir}/accessoryserver
     install -m 0644 ${S}/main/include/wifiapi_public.h ${D}${includedir}/accessoryserver/
 
     install -d ${D}${systemd_unitdir}/system
-    install -m 0644 ${WORKDIR}/accessory-server.service ${D}${systemd_unitdir}/system/
+    install -m 0644 ${UNPACKDIR}/accessory-server.service ${D}${systemd_unitdir}/system/
 
     # Keep HomeKit data from being erased on update
     install -d ${D}${base_libdir}/upgrade/keep.d
-    install -m 0644 ${WORKDIR}/keep.d/accessory-server ${D}${base_libdir}/upgrade/keep.d
+    install -m 0644 ${UNPACKDIR}/keep.d/accessory-server ${D}${base_libdir}/upgrade/keep.d
 }
 
 SYSTEMD_PACKAGES = "${PN}"

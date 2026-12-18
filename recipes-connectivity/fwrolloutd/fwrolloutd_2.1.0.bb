@@ -7,7 +7,7 @@ LIC_FILES_CHKSUM = "\
     file://../THIRDPARTY.toml;md5=2bb77560e3698ee50662acc7ba4bab20 \
 "
 
-PR = "r4"
+PR = "r5"
 
 DEPENDS += "openssl"
 
@@ -45,8 +45,6 @@ SRCREV_tokioutil = "15298a2b49cc1f905d064ea931255026984407c5"
 SRCREV_bnw-ipso-registry = "d44b3dc672e2374dc9a22705f23abde840c576e7"
 SRCREV_lwm2m-registry = "7572ada63973156e21ce3634e274161b7d7b8e31"
 
-S = "${WORKDIR}/git"
-
 inherit cargo cargo-update-recipe-crates pkgconfig systemd
 
 export CARGO_PROFILE_RELEASE_OPT_LEVEL="z"
@@ -56,7 +54,7 @@ RUSTFLAGS += "-latomic"
 
 do_install:append() {
     install -d ${D}${systemd_unitdir}/system
-    install -m 0644 ${WORKDIR}/fwrolloutd.service ${D}${systemd_unitdir}/system/
+    install -m 0644 ${UNPACKDIR}/fwrolloutd.service ${D}${systemd_unitdir}/system/
 
     install -d ${D}${sysconfdir}
     install -m 0644 ${S}/config.yml ${D}${sysconfdir}/fwrolloutd.yml
