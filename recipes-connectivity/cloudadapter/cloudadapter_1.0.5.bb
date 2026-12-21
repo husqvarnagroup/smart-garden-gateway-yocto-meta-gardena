@@ -7,7 +7,7 @@ LIC_FILES_CHKSUM = " \
 
 inherit python_poetry_core
 
-SRCREV = "e12e4275a0d42fde5f5d6d748d194abfd0346245"
+SRCREV = "969b06801f290cb675bec0a2d6d9ddec29c4d98b"
 SRC_URI += " \
     gitsm://git@ssh.dev.azure.com/v3/HQV-Gardena/SG-Gateway/sg-bnw-cloud-adapter;protocol=ssh;branch=main \
     file://cloudadapter.service \
@@ -15,7 +15,7 @@ SRC_URI += " \
     file://keep.d/cloudadapter \
 "
 
-PR = "r1"
+PR = "r0"
 
 DEPENDS = " \
     python3 \
