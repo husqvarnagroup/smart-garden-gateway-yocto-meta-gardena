@@ -47,8 +47,8 @@ SRCREV_lwm2m-registry = "7572ada63973156e21ce3634e274161b7d7b8e31"
 
 inherit cargo cargo-update-recipe-crates pkgconfig systemd
 
-export CARGO_PROFILE_RELEASE_OPT_LEVEL="z"
-export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1"
+export CARGO_PROFILE_RELEASE_OPT_LEVEL = "z"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1"
 
 RUSTFLAGS += "-latomic"
 
