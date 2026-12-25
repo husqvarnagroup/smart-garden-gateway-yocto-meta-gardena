@@ -13,12 +13,12 @@ SRC_URI += "\
 
 inherit pkgconfig
 
-CARGO_FEATURES="release_max_level_debug"
+CARGO_FEATURES = "release_max_level_debug"
 CARGO_BUILD_FLAGS += "--features '${CARGO_FEATURES}'"
 CARGO_LOCK_PATH = "${S}/Cargo.lock"
 
-export CARGO_PROFILE_RELEASE_OPT_LEVEL="z"
-export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1"
+export CARGO_PROFILE_RELEASE_OPT_LEVEL = "z"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1"
 
 FILES:${PN} += "\
     ${base_libdir}/upgrade/keep.d \
